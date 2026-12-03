@@ -43,10 +43,15 @@ interface SearchSuggestion {
   lat: string;
   lon: string;
   address?: {
+    house_number?: string;
+    road?: string;
+    neighbourhood?: string;
+    suburb?: string;
     city?: string;
     town?: string;
-    suburb?: string;
     state?: string;
+    postcode?: string;
+    country?: string;
   };
 }
 
@@ -258,20 +263,32 @@ export default function AddAddressModal({ isOpen, onClose, onSave }: AddAddressM
   const handleSelectSuggestion = (item: SearchSuggestion) => {
     const lat = Number(parseFloat(item.lat).toFixed(6));
     const lng = Number(parseFloat(item.lon).toFixed(6));
-    const shortStreet = item.display_name.split(',').slice(0, 3).join(',').trim();
+    const addrObj = item.address || {};
+    const streetParts = [
+      addrObj.house_number && addrObj.road
+        ? `${addrObj.house_number} ${addrObj.road}`
+        : addrObj.road,
+      addrObj.neighbourhood || addrObj.suburb,
+      addrObj.state,
+    ].filter(Boolean);
+    const shortStreet =
+      streetParts.length > 0
+        ? streetParts.join(', ')
+        : item.display_name.split(',').slice(0, 3).join(',').trim();
     const detectedCity =
-      item.address?.city ||
-      item.address?.town ||
-      item.address?.suburb ||
-      item.address?.state ||
-      'Accra';
+      addrObj.city || addrObj.town || addrObj.suburb || addrObj.state || 'Accra';
 
     setCoords({ lat, lng });
     setMapInput(`${lat}, ${lng}`);
     setAddress(shortStreet);
     setCity(detectedCity);
+    if (addrObj.postcode && !digitalAddress) {
+      setDigitalAddress(addrObj.postcode);
+    }
     setPlaceResults([]);
-    setAutoParsedBanner(shortStreet);
+    setAutoParsedBanner(
+      `${shortStreet} · ${detectedCity}${addrObj.state ? `, ${addrObj.state}` : ''}`
+    );
   };
 
   if (!isOpen) return null;

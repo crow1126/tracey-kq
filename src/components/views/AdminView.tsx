@@ -1650,9 +1650,15 @@ export default function AdminView() {
                               </span>
                             </td>
                             <td className="py-3.5 px-4">
-                              <select
+                            <select
                                 value={ord.status}
-                                onChange={(e) => updateOrderStatus(ord.id, e.target.value as 'Packed' | 'Shipped' | 'Delivered' | 'Returned')}
+                                onChange={(e) => {
+                                  const nextStatus = e.target.value as 'Packed' | 'Shipped' | 'Delivered' | 'Returned';
+                                  updateOrderStatus(ord.id, nextStatus);
+                                  setDbOrders((prev) =>
+                                    prev.map((o) => (o.id === ord.id ? { ...o, status: nextStatus } : o))
+                                  );
+                                }}
                                 className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EDEDF0] text-[#111113] border-none outline-none cursor-pointer"
                               >
                                 <option value="Packed">Packed</option>
@@ -1774,7 +1780,13 @@ export default function AdminView() {
                             <span className="text-[#8A8A8F] text-[11px]">Status:</span>
                             <select
                               value={ord.status}
-                              onChange={(e) => updateOrderStatus(ord.id, e.target.value as 'Packed' | 'Shipped' | 'Delivered' | 'Returned')}
+                              onChange={(e) => {
+                                const nextStatus = e.target.value as 'Packed' | 'Shipped' | 'Delivered' | 'Returned';
+                                updateOrderStatus(ord.id, nextStatus);
+                                setDbOrders((prev) =>
+                                  prev.map((o) => (o.id === ord.id ? { ...o, status: nextStatus } : o))
+                                );
+                              }}
                               className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EDEDF0] text-[#111113] outline-none"
                             >
                               <option value="Packed">Packed</option>

@@ -488,7 +488,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // LocalStorage access fallback
     }
 
-    // Verify authenticated session with Neon Auth
+    // Verify authenticated session with Neon Auth & hydrate full profile + orders from Neon DB
     authClient
       .getSession()
       .then((session) => {
@@ -507,6 +507,62 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             } catch {}
             return updated;
           });
+
+          // Hydrate saved addresses, avatar, points, and orders for this user from Neon DB
+          fetch('/api/users', { cache: 'no-store' })
+            .then((r) => r.json())
+            .then((uData) => {
+              const matched = Array.isArray(uData?.users)
+                ? uData.users.find(
+                    (row: { email?: string }) =>
+                      row.email?.toLowerCase() === u.email?.toLowerCase()
+                  )
+                : null;
+              if (matched) {
+                setUser((prev) => {
+                  const hydrated: UserAccount = {
+                    ...prev,
+                    id: u.id,
+                    name: matched.name || prev.name,
+                    email: u.email,
+                    phone: matched.phone ?? prev.phone,
+                    avatarId: matched.avatarId || prev.avatarId || 'avi-atelier-crown',
+                    tier:
+                      matched.tier === 'Connoisseur'
+                        ? 'Vanguard'
+                        : (matched.tier as UserAccount['tier']) || prev.tier,
+                    loyaltyPoints:
+                      typeof matched.loyaltyPoints === 'number'
+                        ? matched.loyaltyPoints
+                        : prev.loyaltyPoints,
+                    addresses: Array.isArray(matched.addresses)
+                      ? matched.addresses
+                      : prev.addresses,
+                    isLoggedIn: true,
+                  };
+                  try {
+                    localStorage.setItem('tkq_user_session', JSON.stringify(hydrated));
+                  } catch {}
+                  return hydrated;
+                });
+              }
+            })
+            .catch(() => {});
+
+          fetch('/api/orders', { cache: 'no-store' })
+            .then((r) => r.json())
+            .then((oData) => {
+              if (Array.isArray(oData?.orders)) {
+                const userOrders = oData.orders.filter(
+                  (ord: Order) =>
+                    ord.customerEmail?.toLowerCase() === u.email?.toLowerCase()
+                );
+                if (userOrders.length > 0) {
+                  setOrders(userOrders);
+                }
+              }
+            })
+            .catch(() => {});
         }
       })
       .catch(() => {});
