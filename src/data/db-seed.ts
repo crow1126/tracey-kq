@@ -104,7 +104,7 @@ export const SEED_PRODUCTS: Product[] = [
     sizes: ['XS', 'S', 'M', 'L', 'Bespoke'],
     variants: [],
     fabric: '100% Hand-dyed Mulberry Silk; Silk habotai interior lining.',
-    craftsmanship: 'Designed by Kukua-Tracey at T.I.M.E fits in Accra. Hand-stitched for 48 hours by master Asante embroiderers.',
+    craftsmanship: 'Designed by Tracey Kuukue Yeboah-Quansah at T.I.M.E fits in Accra. Hand-stitched for 48 hours by master Asante embroiderers.',
     description: 'A majestic floor-length gown featuring an architectural shoulder cape and intricate hand-embroidered metallic threadwork inspired by royal Ashanti regalia.',
     careInstructions: 'Specialist dry clean only. Store in breathable canvas garment bag provided.',
     stockStatus: 'in_stock',

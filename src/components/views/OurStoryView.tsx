@@ -56,13 +56,13 @@ export default function OurStoryView() {
         </p>
       </div>
 
-      {/* ── Section 2: MEET THE DESIGNER (Kukua-Tracey) ── */}
+      {/* ── Section 2: MEET THE DESIGNER (Tracey Kuukue Yeboah-Quansah) ── */}
       <div id="meet-the-designer" className="relative rounded-[28px] overflow-hidden bg-[#0F1F17] text-white shadow-xl scroll-mt-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
           <div className="lg:col-span-5 aspect-[4/5] sm:aspect-square lg:aspect-auto h-full relative min-h-[320px]">
             <img
               src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1200&q=85"
-              alt="Kukua-Tracey | Founder & Creative Director, T.I.M.E fits"
+              alt="Tracey Kuukue Yeboah-Quansah | Founder & Creative Director, T.I.M.E fits"
               className="w-full h-full object-cover object-top"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0F1F17] via-transparent to-transparent lg:hidden" />
@@ -73,13 +73,13 @@ export default function OurStoryView() {
               MEET THE DESIGNER
             </div>
             <h2 className="text-2xl sm:text-4xl font-bold font-serif tracking-tight text-white">
-              Kukua-Tracey
+              Tracey Kuukue Yeboah-Quansah
             </h2>
             <p className="text-xs sm:text-sm text-emerald-300 font-medium">
-              Founder & Creative Director, T.I.M.E fits
+              Founder &amp; Creative Director, T.I.M.E fits
             </p>
             <p className="text-xs sm:text-sm text-gray-300 font-light leading-relaxed">
-              At the heart of T.I.M.E fits is Kukua-Tracey, a designer who sees clothing as a language of memory, identity and belonging. To her, a garment is never merely worn—it can hold a feeling, mark a turning point and become part of the story a person carries forward.
+              At the heart of T.I.M.E fits is Tracey Kuukue Yeboah-Quansah, a designer who sees clothing as a language of memory, identity and belonging. To her, a garment is never merely worn—it can hold a feeling, mark a turning point and become part of the story a person carries forward.
             </p>
             <p className="text-xs sm:text-sm text-gray-300 font-light leading-relaxed">
               Her creative vision is grounded in one powerful belief: fashion should feel personal, purposeful and built to endure. Inspired by life in all its stages—from childhood and adolescence to adulthood and beyond—she designs with a deep respect for the stories that make each person distinct.
@@ -320,7 +320,7 @@ export default function OurStoryView() {
           Meaning Woven Into Every Thread
         </h2>
         <p className="text-xs sm:text-sm text-gray-300 max-w-lg mx-auto font-light leading-relaxed">
-          Explore our handcrafted collections or book an exclusive bespoke made-to-measure fitting with Kukua-Tracey in Accra.
+          Explore our handcrafted collections or book an exclusive bespoke made-to-measure fitting with Tracey Kuukue Yeboah-Quansah in Accra.
         </p>
         <div className="flex flex-wrap justify-center gap-2.5 pt-2">
           <Button

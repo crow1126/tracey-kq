@@ -586,7 +586,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((res) => res.json())
       .then((data) => {
         if (data?.content && data.source === 'neon') {
-          setSiteContent({ ...DEFAULT_SITE_CONTENT, ...data.content });
+          const nextContent = { ...DEFAULT_SITE_CONTENT, ...data.content };
+          if (typeof nextContent.heroSubtitle === 'string') {
+            nextContent.heroSubtitle = nextContent.heroSubtitle
+              .replace('Tracey Kuukua Quansah', 'Tracey Kuukue Yeboah-Quansah')
+              .replace('Kukua-Tracey', 'Tracey Kuukue Yeboah-Quansah');
+          }
+          setSiteContent(nextContent);
         }
       })
       .catch(() => {});
