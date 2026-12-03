@@ -337,27 +337,12 @@ export default function HomeView() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 max-w-md gap-4">
           {[
             {
               name: 'Accra Flagship',
               area: 'Airport Residential Area, Accra',
               image: 'https://images.unsplash.com/photo-1541123437800-1bb1317badc2?auto=format&fit=crop&w=800&q=85',
-            },
-            {
-              name: 'Osu Atelier',
-              area: 'Oxford Street, Accra',
-              image: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=800&q=85',
-            },
-            {
-              name: 'Kumasi Boutique',
-              area: 'Ahodwo, Kumasi',
-              image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=800&q=85',
-            },
-            {
-              name: 'Takoradi Gallery',
-              area: 'Beach Road, Takoradi',
-              image: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=800&q=85',
             },
           ].map((st, i) => (
             <div

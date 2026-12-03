@@ -5,8 +5,8 @@ import { StoreProvider } from '@/context/StoreContext';
 export const metadata: Metadata = {
   title: 'T.I.M.E fits | Tailored Perfection, Timeless Style',
   description:
-    'T.I.M.E fits by Tracey Kuukue Yeboah-Quansah. We don’t design for seasons; we design for lifetimes. Capturing meaningful moments and telling life’s stories through garments. Accra, Ghana.',
-  keywords: ['T.I.M.E fits', 'TIME fits', 'Tracey Kuukue Yeboah-Quansah', 'Tailored Perfection', 'Timeless Style', 'Ghanaian fashion', 'African luxury couture', 'Accra'],
+    'T.I.M.E fits by Tracey Kuukua Yeboah-Quansah. We don’t design for seasons; we design for lifetimes. Capturing meaningful moments and telling life’s stories through garments. Accra, Ghana.',
+  keywords: ['T.I.M.E fits', 'TIME fits', 'Tracey Kuukua Yeboah-Quansah', 'Tailored Perfection', 'Timeless Style', 'Ghanaian fashion', 'African luxury couture', 'Accra'],
   openGraph: {
     title: 'T.I.M.E fits | Tailored Perfection, Timeless Style',
     description: 'We don’t design for seasons; we design for lifetimes.',

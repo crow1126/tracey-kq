@@ -22,12 +22,12 @@ export default function StoresView() {
           Our Stores
         </h1>
         <p className="text-sm sm:text-base text-[#3A3A3F] font-light leading-relaxed">
-          Experience our tactile fabrics in person, receive bespoke fitting advice, or pick up your online orders at any of our four national locations.
+          Experience our tactile fabrics in person, receive bespoke fitting advice, or pick up your online orders at our Accra flagship showroom &amp; atelier.
         </p>
       </div>
 
-      {/* Stores Grid (Specification: Accra Mall, Osu, Kumasi, Takoradi) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      {/* Stores Grid (Accra Flagship) */}
+      <div className="grid grid-cols-1 max-w-xl mx-auto gap-8">
         {SEED_STORES.map((store) => (
           <div
             key={store.id}

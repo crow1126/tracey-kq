@@ -109,7 +109,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   heroHeadlineAccent: 'Couture',
   heroHeadlineSuffix: '.',
   heroSubtitle:
-    'Designed by Tracey Kuukue Yeboah-Quansah in Accra. Hand-loomed Bonwire silks, architectural velvet tailoring, and zero-waste bespoke silhouettes.',
+    'Designed by Tracey Kuukua Yeboah-Quansah in Accra. Hand-loomed Bonwire silks, architectural velvet tailoring, and zero-waste bespoke silhouettes.',
   heroImageUrl:
     'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1800&q=85',
   heroPrimaryCta: 'Shop Now',
@@ -439,14 +439,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           parsed.heroHeadlineSuffix = DEFAULT_SITE_CONTENT.heroHeadlineSuffix;
           parsed.heroCampaignBadge = DEFAULT_SITE_CONTENT.heroCampaignBadge;
         }
-        if (
-          typeof parsed.heroSubtitle === 'string' &&
-          parsed.heroSubtitle.includes('Tracey Kuukua Quansah')
-        ) {
-          parsed.heroSubtitle = parsed.heroSubtitle.replace(
-            'Tracey Kuukua Quansah',
-            'Tracey Kuukue Yeboah-Quansah'
-          );
+        if (typeof parsed.heroSubtitle === 'string') {
+          parsed.heroSubtitle = parsed.heroSubtitle
+            .replace('Tracey Kuukua Quansah', 'Tracey Kuukua Yeboah-Quansah')
+            .replace('Tracey Kuukue Yeboah-Quansah', 'Tracey Kuukua Yeboah-Quansah')
+            .replace('Kukua-Tracey', 'Tracey Kuukua Yeboah-Quansah');
         }
         setSiteContent({ ...DEFAULT_SITE_CONTENT, ...parsed });
       }
@@ -589,8 +586,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const nextContent = { ...DEFAULT_SITE_CONTENT, ...data.content };
           if (typeof nextContent.heroSubtitle === 'string') {
             nextContent.heroSubtitle = nextContent.heroSubtitle
-              .replace('Tracey Kuukua Quansah', 'Tracey Kuukue Yeboah-Quansah')
-              .replace('Kukua-Tracey', 'Tracey Kuukue Yeboah-Quansah');
+              .replace('Tracey Kuukua Quansah', 'Tracey Kuukua Yeboah-Quansah')
+              .replace('Tracey Kuukue Yeboah-Quansah', 'Tracey Kuukua Yeboah-Quansah')
+              .replace('Kukua-Tracey', 'Tracey Kuukua Yeboah-Quansah');
           }
           setSiteContent(nextContent);
         }

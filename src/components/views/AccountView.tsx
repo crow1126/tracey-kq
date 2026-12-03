@@ -526,7 +526,7 @@ export default function AccountView() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-[#111113]">Private Atelier Concierge</h3>
-                <p className="text-xs text-[#8A8A8F]">Direct line to Tracey Kuukue Yeboah-Quansah&apos;s styling team</p>
+                <p className="text-xs text-[#8A8A8F]">Direct line to Tracey Kuukua Yeboah-Quansah&apos;s styling team</p>
               </div>
             </div>
 
