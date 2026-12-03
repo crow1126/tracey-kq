@@ -18,6 +18,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { authClient } from '@/lib/auth/client';
+import { AvatarPicker } from '@/components/ui/AvatarBadge';
 
 export default function AuthModal() {
   const {
@@ -36,6 +37,7 @@ export default function AuthModal() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [selectedAvatarId, setSelectedAvatarId] = useState('avi-atelier-crown');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +133,10 @@ export default function AuthModal() {
 
         const registeredName = res.data?.user?.name || name.trim() || 'Patron';
         const registeredId = res.data?.user?.id;
-        loginUser(cleanEmail, registeredName, registeredId);
+        loginUser(cleanEmail, registeredName, registeredId, {
+          isNewAccount: true,
+          avatarId: selectedAvatarId,
+        });
       } else {
         const res = await authClient.signIn.email({
           email: cleanEmail,
@@ -162,7 +167,14 @@ export default function AuthModal() {
       }, 800);
     } catch {
       // Graceful fallback for offline dev mode
-      loginUser(cleanEmail, name || (mode === 'login' ? 'Ama Mensah-Bonsu' : name));
+      loginUser(
+        cleanEmail,
+        name || (mode === 'login' ? 'Patron' : name),
+        undefined,
+        mode === 'register'
+          ? { isNewAccount: true, avatarId: selectedAvatarId }
+          : undefined
+      );
       setIsSuccess(true);
       setTimeout(() => {
         setIsSuccess(false);
@@ -423,18 +435,31 @@ export default function AuthModal() {
         {!resetSent && (
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === 'register' && (
-              <div className="relative">
-                <User className="w-5 h-5 absolute left-5 top-1/2 -translate-y-1/2 text-[#6B7F67]" />
-                <input
-                  type="text"
-                  required
-                  placeholder="Full Name (e.g. Ama Mensah)"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={isLoading}
-                  className="w-full h-14 pl-12 pr-5 rounded-full bg-[#FCFAF7] border border-[#C7CBB8]/70 text-sm text-[#0F1F17] placeholder-[#8A8A8F] outline-none focus:bg-white focus:border-[#1E3A2E] focus:ring-2 focus:ring-[#1E3A2E]/15 transition-all disabled:opacity-50"
-                />
-              </div>
+              <>
+                <div className="relative">
+                  <User className="w-5 h-5 absolute left-5 top-1/2 -translate-y-1/2 text-[#6B7F67]" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Full Name (e.g. Ama Mensah)"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    disabled={isLoading}
+                    className="w-full h-14 pl-12 pr-5 rounded-full bg-[#FCFAF7] border border-[#C7CBB8]/70 text-sm text-[#0F1F17] placeholder-[#8A8A8F] outline-none focus:bg-white focus:border-[#1E3A2E] focus:ring-2 focus:ring-[#1E3A2E]/15 transition-all disabled:opacity-50"
+                  />
+                </div>
+
+                <div className="space-y-1.5 pt-1">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-[#525B44] block px-1">
+                    Choose Your Avatar
+                  </label>
+                  <AvatarPicker
+                    selectedAvatarId={selectedAvatarId}
+                    onSelect={setSelectedAvatarId}
+                    compact
+                  />
+                </div>
+              </>
             )}
 
             <div className="relative">

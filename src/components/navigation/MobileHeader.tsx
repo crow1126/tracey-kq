@@ -5,6 +5,7 @@ import React from 'react';
 import { useStore } from '@/context/StoreContext';
 import { Menu, Search, ShoppingBag, User } from 'lucide-react';
 import IconButton from '../ui/IconButton';
+import { AvatarBadge } from '../ui/AvatarBadge';
 
 export default function MobileHeader() {
   const { setActiveView, setIsBrandMenuOpen, setIsSearchOpen, cartCount, user, openAuthModal } = useStore();
@@ -67,9 +68,7 @@ export default function MobileHeader() {
           className="relative w-9 h-9 rounded-full bg-[#F4F1EA] text-[#1E3A2E] border border-[#C7CBB8]/60 flex items-center justify-center hover:bg-[#EAE6DD] active:scale-95 transition-all cursor-pointer"
         >
           {user.isLoggedIn ? (
-            <span className="text-[11px] font-bold text-[#1E3A2E]">
-              {user.name.charAt(0)}
-            </span>
+            <AvatarBadge avatarId={user.avatarId} name={user.name} size="md" />
           ) : (
             <User className="w-4 h-4 text-[#1E3A2E]" />
           )}

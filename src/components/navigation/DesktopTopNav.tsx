@@ -5,6 +5,7 @@ import React from 'react';
 import { useStore } from '@/context/StoreContext';
 import { Search, Heart, ShoppingBag, Truck, User } from 'lucide-react';
 import IconButton from '../ui/IconButton';
+import { AvatarBadge } from '../ui/AvatarBadge';
 
 export default function DesktopTopNav() {
   const {
@@ -169,9 +170,7 @@ export default function DesktopTopNav() {
                 className="text-xs font-semibold px-2.5 py-1.5 rounded-full bg-[#F4F1EA] text-[#1E3A2E] hover:bg-[#EAE6DD] transition-colors flex items-center gap-1.5 border border-[#C7CBB8]/60 cursor-pointer"
                 title={`Logged in as ${user.name}`}
               >
-                <div className="w-5 h-5 rounded-full bg-[#1E3A2E] text-[#C7CBB8] text-[10px] font-bold flex items-center justify-center">
-                  {user.name.charAt(0)}
-                </div>
+                <AvatarBadge avatarId={user.avatarId} name={user.name} size="xs" />
                 <span className="max-w-[70px] truncate">{user.name.split(' ')[0]}</span>
               </button>
               <button

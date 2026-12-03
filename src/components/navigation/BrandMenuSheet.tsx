@@ -3,6 +3,7 @@
 
 import React from 'react';
 import { useStore } from '@/context/StoreContext';
+import { AvatarBadge } from '@/components/ui/AvatarBadge';
 import { X, Sparkles, Scissors, MapPin, MessageCircle, ShieldCheck, ChevronRight, Compass, ShoppingBag, Heart, Truck, User } from 'lucide-react';
 
 export default function BrandMenuSheet() {
@@ -213,15 +214,18 @@ export default function BrandMenuSheet() {
               </span>
               {user.isLoggedIn ? (
                 <div className="bg-[#F4F1EA] rounded-2xl p-3.5 border border-[#C7CBB8]/60 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase text-[#1E3A2E] tracking-wider block">
-                        Signed In
-                      </span>
-                      <p className="text-xs font-bold text-[#111113]">{user.name}</p>
-                      <p className="text-[10px] text-[#6B7F67]">{user.email}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <AvatarBadge avatarId={user.avatarId} name={user.name} size="sm" />
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold uppercase text-[#1E3A2E] tracking-wider block">
+                          Signed In
+                        </span>
+                        <p className="text-xs font-bold text-[#111113] truncate">{user.name}</p>
+                        <p className="text-[10px] text-[#6B7F67] truncate">{user.email}</p>
+                      </div>
                     </div>
-                    <span className="text-[9px] font-bold text-[#6B73F0] bg-[#ECEDFD] px-2 py-0.5 rounded-full">
+                    <span className="text-[9px] font-bold text-[#6B73F0] bg-[#ECEDFD] px-2 py-0.5 rounded-full flex-shrink-0">
                       {user.tier}
                     </span>
                   </div>

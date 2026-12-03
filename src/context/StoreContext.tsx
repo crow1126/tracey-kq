@@ -32,6 +32,7 @@ export interface UserAccount {
   email: string;
   phone: string;
   isLoggedIn: boolean;
+  avatarId?: string;
   addresses: Array<{
     id: string;
     label: string;
@@ -40,7 +41,7 @@ export interface UserAccount {
     isDefault: boolean;
   }>;
   loyaltyPoints: number;
-  tier: 'Patron' | 'Connoisseur' | 'Ambassador';
+  tier: 'Patron' | 'Vanguard' | 'Ambassador';
 }
 
 export interface PromoCode {
@@ -101,7 +102,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   heroHeadlineAccent: 'Couture',
   heroHeadlineSuffix: '.',
   heroSubtitle:
-    'Designed by Tracey Kuukua Quansah in Accra. Hand-loomed Bonwire silks, architectural velvet tailoring, and zero-waste bespoke silhouettes.',
+    'Designed by Tracey Kuukue Yeboah-Quansah in Accra. Hand-loomed Bonwire silks, architectural velvet tailoring, and zero-waste bespoke silhouettes.',
   heroImageUrl:
     'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1800&q=85',
   heroPrimaryCta: 'Shop Now',
@@ -241,8 +242,14 @@ interface StoreContextType {
       trackingTimeline?: { title: string; time: string; completed: boolean }[];
     }
   ) => void;
-  loginUser: (email: string, name?: string, id?: string) => void;
+  loginUser: (
+    email: string,
+    name?: string,
+    id?: string,
+    options?: { isNewAccount?: boolean; avatarId?: string }
+  ) => void;
   logoutUser: () => void;
+  updateUserAvatar: (avatarId: string) => void;
 
   // CRUD for Products (Admin)
   addProduct: (product: Omit<Product, 'id'>) => Product;
@@ -289,11 +296,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
 
   const [cart, setCart] = useState<CartLineItem[]>([]);
-  const [wishlist, setWishlist] = useState<string[]>([
-    'prod-01',
-    'prod-04',
-    'prod-10',
-  ]);
+  const [wishlist, setWishlist] = useState<string[]>([]);
   const [activeView, setActiveView] = useState<string>('home');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
@@ -353,21 +356,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const [user, setUser] = useState<UserAccount>({
     id: 'usr-001',
-    name: 'Ama Mensah-Bonsu',
-    email: 'ama.mensah@prestige.gh',
-    phone: '+233 20 891 2345',
+    name: 'Patron',
+    email: '',
+    phone: '',
     isLoggedIn: false, // Default as guest per specs: "Everything is public. No login wall."
-    addresses: [
-      {
-        id: 'addr-1',
-        label: 'Home',
-        address: 'House 14, Senchi Street, Airport Residential Area',
-        city: 'Accra',
-        isDefault: true,
-      },
-    ],
-    loyaltyPoints: 340,
-    tier: 'Connoisseur',
+    avatarId: 'avi-atelier-crown',
+    addresses: [],
+    loyaltyPoints: 0,
+    tier: 'Vanguard',
   });
 
   // Tracked orders: Defaults to empty [] for unauthenticated guests so order track count is 0
@@ -430,6 +426,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           parsed.heroHeadlineSuffix = DEFAULT_SITE_CONTENT.heroHeadlineSuffix;
           parsed.heroCampaignBadge = DEFAULT_SITE_CONTENT.heroCampaignBadge;
         }
+        if (
+          typeof parsed.heroSubtitle === 'string' &&
+          parsed.heroSubtitle.includes('Tracey Kuukua Quansah')
+        ) {
+          parsed.heroSubtitle = parsed.heroSubtitle.replace(
+            'Tracey Kuukua Quansah',
+            'Tracey Kuukue Yeboah-Quansah'
+          );
+        }
         setSiteContent({ ...DEFAULT_SITE_CONTENT, ...parsed });
       }
 
@@ -448,18 +453,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const savedCart = localStorage.getItem('tkq_guest_cart');
       if (savedCart) {
         setCart(JSON.parse(savedCart));
-      } else {
-        // Pre-fill one item for instant experience
-        setCart([
-          {
-            id: 'init-01',
-            product: SEED_PRODUCTS[0],
-            quantity: 1,
-            selectedColorName: SEED_PRODUCTS[0].colors[0]?.name || 'Gold',
-            selectedColorHex: SEED_PRODUCTS[0].colors[0]?.hex || '#D4AF37',
-            selectedSize: 'M',
-          },
-        ]);
       }
 
       const savedWishlist = localStorage.getItem('tkq_guest_wishlist');
@@ -469,7 +462,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const savedUser = localStorage.getItem('tkq_user_session');
       if (savedUser) {
-        setUser(JSON.parse(savedUser));
+        const parsedUser = JSON.parse(savedUser);
+        if ((parsedUser.tier as string) === 'Connoisseur') {
+          parsedUser.tier = 'Vanguard';
+        }
+        if (!parsedUser.avatarId) {
+          parsedUser.avatarId = 'avi-atelier-crown';
+        }
+        setUser(parsedUser);
       }
     } catch {
       // LocalStorage access fallback
@@ -965,15 +965,61 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
   };
 
-  const loginUser = (email: string, name?: string, id?: string) => {
+  const loginUser = (
+    email: string,
+    name?: string,
+    id?: string,
+    options?: { isNewAccount?: boolean; avatarId?: string }
+  ) => {
+    if (options?.isNewAccount) {
+      // Fresh display for newly created accounts: empty favourites, bag, orders, points, and addresses
+      setCart([]);
+      setWishlist([]);
+      setOrders([]);
+      try {
+        localStorage.removeItem('tkq_guest_cart');
+        localStorage.removeItem('tkq_guest_wishlist');
+        localStorage.removeItem('tkq_user_orders');
+      } catch {}
+
+      const freshUser: UserAccount = {
+        id: id || `usr-${Date.now()}`,
+        name: name || 'Patron',
+        email,
+        phone: '',
+        isLoggedIn: true,
+        avatarId: options.avatarId || 'avi-atelier-crown',
+        addresses: [],
+        loyaltyPoints: 0,
+        tier: 'Patron',
+      };
+      setUser(freshUser);
+      try {
+        localStorage.setItem('tkq_user_session', JSON.stringify(freshUser));
+      } catch {}
+      return;
+    }
+
     setUser((prev) => {
       const updated: UserAccount = {
         ...prev,
         id: id || prev.id,
         email,
         name: name || prev.name,
+        avatarId: options?.avatarId || prev.avatarId || 'avi-atelier-crown',
+        tier: (prev.tier as string) === 'Connoisseur' ? 'Vanguard' : prev.tier,
         isLoggedIn: true,
       };
+      try {
+        localStorage.setItem('tkq_user_session', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  };
+
+  const updateUserAvatar = (avatarId: string) => {
+    setUser((prev) => {
+      const updated: UserAccount = { ...prev, avatarId };
       try {
         localStorage.setItem('tkq_user_session', JSON.stringify(updated));
       } catch {}
@@ -1067,6 +1113,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         updateOrderTracking,
         loginUser,
         logoutUser,
+        updateUserAvatar,
         addProduct,
         updateProduct,
         deleteProduct,

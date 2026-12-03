@@ -3,6 +3,7 @@
 
 import React, { useState } from 'react';
 import { useStore } from '@/context/StoreContext';
+import { AvatarBadge, AvatarPicker } from '@/components/ui/AvatarBadge';
 import {
   User,
   ShoppingBag,
@@ -12,15 +13,18 @@ import {
   Truck,
   MessageCircle,
   Check,
+  Pencil,
+  X,
 } from 'lucide-react';
 import Button from '../ui/Button';
 
 export default function AccountView() {
-  const { user, orders, wishlist, logoutUser, setActiveView, openAuthModal } = useStore();
+  const { user, orders, wishlist, logoutUser, setActiveView, openAuthModal, updateUserAvatar } = useStore();
 
   const [activeTab, setActiveTab] = useState<'orders' | 'addresses' | 'points' | 'concierge'>('orders');
   const [giftCardCode, setGiftCardCode] = useState('');
   const [giftCardFeedback, setGiftCardFeedback] = useState<string | null>(null);
+  const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
 
   if (!user.isLoggedIn) {
     return (
@@ -79,9 +83,17 @@ export default function AccountView() {
         <div className="max-w-7xl mx-auto px-5 sm:px-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              {/* Avatar Initial: 56x56 */}
-              <div className="w-16 h-16 rounded-full bg-[#111113] text-white text-xl font-bold flex items-center justify-center shadow-md">
-                {user.name.charAt(0)}
+              {/* Avatar Badge with Edit trigger */}
+              <div className="relative group">
+                <AvatarBadge avatarId={user.avatarId} name={user.name} size="xl" className="shadow-md" />
+                <button
+                  type="button"
+                  onClick={() => setIsAvatarPickerOpen((prev) => !prev)}
+                  title="Change Avatar"
+                  className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white border border-[#E6E6EA] text-[#111113] flex items-center justify-center shadow-sm hover:bg-[#F5F5F7] cursor-pointer transition-transform hover:scale-105"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -90,7 +102,10 @@ export default function AccountView() {
                     {user.tier}
                   </span>
                 </div>
-                <p className="text-xs text-[#8A8A8F]">{user.email} · {user.phone}</p>
+                <p className="text-xs text-[#8A8A8F]">
+                  {user.email}
+                  {user.phone ? ` · ${user.phone}` : ''}
+                </p>
               </div>
             </div>
 
@@ -102,6 +117,36 @@ export default function AccountView() {
               <span>Sign Out</span>
             </button>
           </div>
+
+          {/* Inline Avatar Selector Drawer */}
+          {isAvatarPickerOpen && (
+            <div className="mt-6 bg-[#FAF8F5] border border-[#E6E6EA] rounded-2xl p-4 sm:p-5 space-y-3 animate-in fade-in duration-150">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#111113]">
+                    Select Your Atelier Avatar
+                  </h3>
+                  <p className="text-[11px] text-[#8A8A8F]">
+                    Pick an avatar to personalize your account badge across the site.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAvatarPickerOpen(false)}
+                  className="p-1.5 rounded-full bg-white border border-[#E6E6EA] hover:bg-[#EDEDF0] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5 text-[#111113]" />
+                </button>
+              </div>
+              <AvatarPicker
+                selectedAvatarId={user.avatarId}
+                onSelect={(aviId) => {
+                  updateUserAvatar(aviId);
+                  setIsAvatarPickerOpen(false);
+                }}
+              />
+            </div>
+          )}
 
           {/* Stats Row */}
           <div className="grid grid-cols-3 gap-3 sm:gap-6 mt-8">
