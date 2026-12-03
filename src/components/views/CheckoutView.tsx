@@ -12,7 +12,10 @@ import {
   CreditCard,
   Smartphone,
   UserCheck,
+  MapPin,
+  ExternalLink,
 } from 'lucide-react';
+import AddAddressModal from '@/components/modals/AddAddressModal';
 
 export default function CheckoutView() {
   const {
@@ -28,19 +31,32 @@ export default function CheckoutView() {
     placeOrder,
     setActiveView,
     user,
+    addAddress,
     setIsAuthModalOpen,
     setAuthRedirectView,
   } = useStore();
 
+  const defaultAddr = user.addresses?.find((a) => a.isDefault) || user.addresses?.[0];
+
   // Contact details initialized from authenticated patron account
   const [customerName, setCustomerName] = useState(user.isLoggedIn ? user.name : '');
   const [customerEmail, setCustomerEmail] = useState(user.isLoggedIn ? user.email : '');
-  const [customerPhone, setCustomerPhone] = useState(user.isLoggedIn ? user.phone : '+233 20 891 2345');
-  const [deliveryAddress, setDeliveryAddress] = useState(
-    user.addresses?.[0]?.address || 'House 14, Senchi Street, Airport Residential Area'
+  const [customerPhone, setCustomerPhone] = useState(user.isLoggedIn ? user.phone : '');
+  const [deliveryAddress, setDeliveryAddress] = useState(defaultAddr?.address || '');
+  const [city, setCity] = useState(defaultAddr?.city || 'Accra');
+  const [selectedMapCoords, setSelectedMapCoords] = useState<string | undefined>(
+    defaultAddr?.latitude !== undefined && defaultAddr?.longitude !== undefined
+      ? `${defaultAddr.latitude}, ${defaultAddr.longitude}`
+      : undefined
   );
-  const [city, setCity] = useState(user.addresses?.[0]?.city || 'Accra');
-  const [isEditingAddress, setIsEditingAddress] = useState(false);
+  const [selectedGoogleMapsUrl, setSelectedGoogleMapsUrl] = useState<string | undefined>(
+    defaultAddr?.googleMapsUrl
+  );
+  const [selectedAppleMapsUrl, setSelectedAppleMapsUrl] = useState<string | undefined>(
+    defaultAddr?.appleMapsUrl
+  );
+  const [isEditingAddress, setIsEditingAddress] = useState(!defaultAddr);
+  const [isAddAddressModalOpen, setIsAddAddressModalOpen] = useState(false);
 
   // Payment method
   const [paymentMethod, setPaymentMethod] = useState<
@@ -105,12 +121,19 @@ export default function CheckoutView() {
     setIsSubmitting(true);
 
     setTimeout(() => {
+      const fallbackQuery = encodeURIComponent(`${deliveryAddress}, ${city}, Ghana`);
       placeOrder({
         customerName: customerName || user.name,
         customerEmail: customerEmail || user.email,
         customerPhone: customerPhone || user.phone,
         deliveryAddress,
         city,
+        mapCoordinates: selectedMapCoords,
+        googleMapsUrl:
+          selectedGoogleMapsUrl ||
+          `https://www.google.com/maps/search/?api=1&query=${fallbackQuery}`,
+        appleMapsUrl:
+          selectedAppleMapsUrl || `https://maps.apple.com/?q=${fallbackQuery}`,
         paymentMethod,
       });
 
@@ -231,23 +254,67 @@ export default function CheckoutView() {
             </div>
           </div>
 
-          {/* 2. Delivery Address Card with Edit Option */}
+          {/* 2. Delivery Address Card with Saved Pins & Maps Picker */}
           <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E6E6EA] shadow-sm space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <span className="w-7 h-7 rounded-full bg-[#1E3A2E] text-[#C7CBB8] text-xs font-bold flex items-center justify-center">
                   2
                 </span>
                 <h2 className="text-lg font-bold text-[#1E3A2E]">Delivery Location</h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsEditingAddress(!isEditingAddress)}
-                className="text-xs font-semibold text-[#1E3A2E] hover:underline cursor-pointer"
-              >
-                {isEditingAddress ? 'Done Editing' : 'Edit Address'}
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsAddAddressModalOpen(true)}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#F4F1EA] text-[#1E3A2E] border border-[#C7CBB8]/60 hover:bg-[#EAE6DD] flex items-center gap-1 cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Pin on Maps</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingAddress(!isEditingAddress)}
+                  className="text-xs font-semibold text-[#1E3A2E] hover:underline cursor-pointer"
+                >
+                  {isEditingAddress ? 'Done Editing' : 'Edit Manually'}
+                </button>
+              </div>
             </div>
+
+            {user.addresses.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {user.addresses.map((addr) => {
+                  const isActive = deliveryAddress === addr.address && city === addr.city;
+                  return (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => {
+                        setDeliveryAddress(addr.address);
+                        setCity(addr.city);
+                        setSelectedMapCoords(
+                          addr.latitude !== undefined && addr.longitude !== undefined
+                            ? `${addr.latitude}, ${addr.longitude}`
+                            : undefined
+                        );
+                        setSelectedGoogleMapsUrl(addr.googleMapsUrl);
+                        setSelectedAppleMapsUrl(addr.appleMapsUrl);
+                        setIsEditingAddress(false);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                        isActive
+                          ? 'bg-[#1E3A2E] text-white border-[#1E3A2E]'
+                          : 'bg-[#F5F5F7] text-[#3A3A3F] border-[#E6E6EA] hover:bg-[#EDEDF0]'
+                      }`}
+                    >
+                      <MapPin className="w-3 h-3" />
+                      <span>{addr.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {isEditingAddress ? (
               <div className="space-y-4 pt-2">
@@ -304,18 +371,36 @@ export default function CheckoutView() {
                 </div>
               </div>
             ) : (
-              <div className="p-4 rounded-2xl bg-[#F4F1EA] border border-[#C7CBB8]/60 flex items-center justify-between">
+              <div className="p-4 rounded-2xl bg-[#F4F1EA] border border-[#C7CBB8]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-bold text-[#1E3A2E] block">
-                    {deliveryAddress}
+                    {deliveryAddress || 'No delivery address entered yet'}
                   </span>
                   <span className="text-xs text-[#3D4337]">
                     {city} · Zone: <strong className="text-[#1E3A2E]">{selectedDeliveryZone}</strong>
                   </span>
+                  {selectedMapCoords && (
+                    <span className="text-[10px] font-mono text-[#1F8A4C] block mt-0.5">
+                      GPS Pin Locked ({selectedMapCoords})
+                    </span>
+                  )}
                 </div>
-                <span className="text-xs font-semibold text-[#1E3A2E] bg-white border border-[#C7CBB8] px-3 py-1 rounded-full">
-                  Confirmed
-                </span>
+                <div className="flex items-center gap-2">
+                  {selectedGoogleMapsUrl && (
+                    <a
+                      href={selectedGoogleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E3A2E] bg-white border border-[#C7CBB8] px-2.5 py-1 rounded-full hover:bg-[#FAF8F5]"
+                    >
+                      <ExternalLink className="w-3 h-3 text-[#4285F4]" />
+                      <span>Map Pin</span>
+                    </a>
+                  )}
+                  <span className="text-xs font-semibold text-[#1E3A2E] bg-white border border-[#C7CBB8] px-3 py-1 rounded-full">
+                    Confirmed
+                  </span>
+                </div>
               </div>
             )}
 
@@ -602,6 +687,24 @@ export default function CheckoutView() {
           </div>
         </form>
       </main>
+
+      <AddAddressModal
+        isOpen={isAddAddressModalOpen}
+        onClose={() => setIsAddAddressModalOpen(false)}
+        onSave={(newAddr) => {
+          addAddress(newAddr);
+          setDeliveryAddress(newAddr.address);
+          setCity(newAddr.city);
+          setSelectedMapCoords(
+            newAddr.latitude !== undefined && newAddr.longitude !== undefined
+              ? `${newAddr.latitude}, ${newAddr.longitude}`
+              : undefined
+          );
+          setSelectedGoogleMapsUrl(newAddr.googleMapsUrl);
+          setSelectedAppleMapsUrl(newAddr.appleMapsUrl);
+          setIsEditingAddress(false);
+        }}
+      />
     </div>
   );
 }

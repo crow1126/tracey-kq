@@ -1,8 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import React, { useState } from 'react';
-import { useStore, PromoCode } from '@/context/StoreContext';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useStore, PromoCode, UserAddress } from '@/context/StoreContext';
 import { Product, Order, JournalArticle, SiteContent } from '@/data/db-schema';
 import {
   ShieldCheck,
@@ -33,9 +33,26 @@ import {
   Send,
   ToggleLeft,
   ToggleRight,
+  Users,
+  MapPin,
+  ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import ImageUploader from '../ui/ImageUploader';
 import ColorPaletteSelector from '../ui/ColorPaletteSelector';
+import { AvatarBadge } from '../ui/AvatarBadge';
+
+interface AdminUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  avatarId: string;
+  tier: string;
+  loyaltyPoints: number;
+  addresses: UserAddress[];
+  createdAt: string;
+}
 
 const GHANA_COURIERS = [
   { id: 'atelier', name: 'Atelier Dedicated Chauffeur (Kojo Mensah)', phone: '+233 24 999 1122', tag: 'White-Glove' },
@@ -75,8 +92,13 @@ export default function AdminView() {
   } = useStore();
 
   const [activeTab, setActiveTab] = useState<
-    'inventory' | 'content' | 'journal' | 'orders' | 'enquiries' | 'analytics' | 'promos'
+    'inventory' | 'content' | 'journal' | 'orders' | 'users' | 'enquiries' | 'analytics' | 'promos'
   >('inventory');
+
+  // Live Orders & Registered Users synced from Neon DB
+  const [dbOrders, setDbOrders] = useState<Order[]>([]);
+  const [registeredUsers, setRegisteredUsers] = useState<AdminUserRecord[]>([]);
+  const [isSyncingAdmin, setIsSyncingAdmin] = useState(false);
 
   // Admin Authentication Gate state
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
@@ -118,6 +140,52 @@ export default function AdminView() {
     setAdminPasskey('');
     setActiveView('home');
   };
+
+  const fetchAdminLiveData = useCallback(async () => {
+    setIsSyncingAdmin(true);
+    try {
+      const [ordersRes, usersRes] = await Promise.all([
+        fetch('/api/orders', { cache: 'no-store' }),
+        fetch('/api/users', { cache: 'no-store' }),
+      ]);
+      if (ordersRes.ok) {
+        const ordersData = await ordersRes.json();
+        if (Array.isArray(ordersData?.orders)) {
+          setDbOrders(ordersData.orders);
+        }
+      }
+      if (usersRes.ok) {
+        const usersData = await usersRes.json();
+        if (Array.isArray(usersData?.users)) {
+          setRegisteredUsers(usersData.users);
+        }
+      }
+    } catch {
+      // Fallback to local state if offline
+    } finally {
+      setIsSyncingAdmin(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAdminAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchAdminLiveData();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isAdminAuthenticated, fetchAdminLiveData]);
+
+  // Combine Neon DB orders with any local unsynced orders (deduplicated by orderNumber)
+  const allAdminOrders = React.useMemo(() => {
+    const map = new Map<string, Order>();
+    dbOrders.forEach((o) => map.set(o.orderNumber || o.id, o));
+    orders.forEach((o) => {
+      if (!map.has(o.orderNumber || o.id)) {
+        map.set(o.orderNumber || o.id, o);
+      }
+    });
+    return Array.from(map.values());
+  }, [dbOrders, orders]);
 
   // Selected order for printable packing slip
   const [selectedPackingSlipOrder, setSelectedPackingSlipOrder] = useState<Order | null>(null);
@@ -705,7 +773,8 @@ export default function AdminView() {
             { id: 'promos', label: `Promos & Discounts (${promoCodes.length})`, icon: Tag },
             { id: 'content', label: 'Hero & Banners CMS', icon: Sliders },
             { id: 'journal', label: `Journal (${articles.length})`, icon: BookOpen },
-            { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
+            { id: 'orders', label: `Orders (${allAdminOrders.length})`, icon: ShoppingBag },
+            { id: 'users', label: `Patrons (${registeredUsers.length})`, icon: Users },
             { id: 'enquiries', label: `Enquiries (${enquiries.length})`, icon: Scissors },
             { id: 'analytics', label: 'Analytics', icon: TrendingUp },
           ].map((tab) => {
@@ -715,7 +784,7 @@ export default function AdminView() {
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as 'inventory' | 'content' | 'journal' | 'orders' | 'enquiries' | 'analytics' | 'promos')}
+                onClick={() => setActiveTab(tab.id as 'inventory' | 'content' | 'journal' | 'orders' | 'users' | 'enquiries' | 'analytics' | 'promos')}
                 className={`flex-shrink-0 py-2.5 sm:py-3 px-3.5 sm:px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
                   isActive
                     ? 'bg-[#111113] text-white shadow-sm'
@@ -1454,210 +1523,444 @@ export default function AdminView() {
         {/* ────────── 4. ORDERS TAB ────────── */}
         {activeTab === 'orders' && (
           <div className="bg-white rounded-3xl border border-[#E6E6EA] overflow-hidden shadow-sm">
-            <div className="p-5 border-b border-[#E6E6EA] flex items-center justify-between">
+            <div className="p-5 border-b border-[#E6E6EA] flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-[#111113]">Customer Orders & Logistics</h3>
+                <h3 className="text-base font-bold text-[#111113]">
+                  Customer Orders &amp; Logistics ({allAdminOrders.length})
+                </h3>
                 <p className="text-xs text-[#8A8A8F]">
-                  Manage fulfillment status and print courier packing slips.
+                  Live orders from Neon DB with exact customer Google Maps &amp; Apple Maps delivery pins.
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={fetchAdminLiveData}
+                disabled={isSyncingAdmin}
+                className="h-9 px-3.5 rounded-full bg-[#F5F5F7] hover:bg-[#EDEDF0] text-xs font-semibold text-[#111113] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAdmin ? 'animate-spin' : ''}`} />
+                <span>Refresh Live</span>
+              </button>
             </div>
 
-            {/* Orders Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#F5F5F7] border-b border-[#E6E6EA] text-[#8A8A8F] font-semibold uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3.5 px-4">Order ID</th>
-                    <th className="py-3.5 px-4">Client</th>
-                    <th className="py-3.5 px-4">Destination</th>
-                    <th className="py-3.5 px-4">Items</th>
-                    <th className="py-3.5 px-4">Amount</th>
-                    <th className="py-3.5 px-4">Payment</th>
-                    <th className="py-3.5 px-4">Fulfillment Status</th>
-                    <th className="py-3.5 px-4 text-right">Packing Slip</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E6E6EA]">
-                  {orders.map((ord) => (
-                    <tr key={ord.id} className="hover:bg-[#F5F5F7] transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-[#111113]">
-                        {ord.orderNumber}
-                        <span className="block text-[10px] text-[#8A8A8F] font-sans font-normal">
-                          {ord.date}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-semibold text-[#111113] block">
-                          {ord.customerName}
-                        </span>
-                        <span className="text-[11px] text-[#8A8A8F]">{ord.customerPhone}</span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-medium text-[#111113] block">{ord.city}</span>
-                        <span className="text-[10px] text-[#8A8A8F]">{ord.deliveryZone}</span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-semibold text-[#111113]">
-                          {ord.items.length} {ord.items.length === 1 ? 'item' : 'items'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 font-bold text-[#111113]">
-                        GH₵ {ord.totalGhc.toLocaleString()}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="text-[11px] font-medium text-[#3A3A3F] block">
-                          {ord.paymentMethod}
-                        </span>
-                        <span
-                          className={`text-[9px] font-bold px-2 py-0.5 rounded-full inline-block mt-0.5 ${
-                            ord.paymentStatus === 'Paid'
-                              ? 'bg-[#E8F5EE] text-[#1F8A4C]'
-                              : 'bg-[#FDF4E7] text-[#F5A524]'
-                          }`}
-                        >
-                          {ord.paymentStatus}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <select
-                          value={ord.status}
-                          onChange={(e) => updateOrderStatus(ord.id, e.target.value as 'Packed' | 'Shipped' | 'Delivered' | 'Returned')}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EDEDF0] text-[#111113] border-none outline-none cursor-pointer"
-                        >
-                          <option value="Packed">Packed</option>
-                          <option value="Shipped">Shipped</option>
-                          <option value="Delivered">Delivered</option>
-                          <option value="Returned">Returned</option>
-                        </select>
-                        {ord.riderName && (
-                          <span className="block text-[10px] text-[#6B73F0] font-medium truncate max-w-[140px] mt-0.5">
-                            🚚 {ord.riderName}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button
-                          onClick={() => {
-                            setWhatsappOrder(ord);
-                            setWhatsappMsgType('dispatched');
-                          }}
-                          className="p-2 rounded-lg bg-[#E8F5EE] text-[#1F8A4C] hover:bg-[#D4EFE1] transition-colors cursor-pointer mr-1.5"
-                          title="Message Client via WhatsApp"
-                        >
-                          <MessageSquare className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setTrackingOrder(ord);
-                            setRiderInputName(ord.riderName || 'Kojo Mensah');
-                            setRiderInputPhone(ord.riderPhone || '+233 24 999 1122');
-                            setSelectedCourierPartner('atelier');
-                          }}
-                          className="p-2 rounded-lg bg-[#ECEDFD] text-[#6B73F0] hover:bg-[#DADBFA] transition-colors cursor-pointer mr-1.5"
-                          title="Manage Ghana Courier & Live Tracking"
-                        >
-                          <Truck className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setSelectedPackingSlipOrder(ord)}
-                          className="p-2 rounded-lg bg-[#EDEDF0] text-[#111113] hover:bg-[#E6E6EA] transition-colors cursor-pointer"
-                          title="Print Packing Slip"
-                        >
-                          <Printer className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {allAdminOrders.length === 0 ? (
+              <div className="p-12 text-center space-y-2">
+                <ShoppingBag className="w-10 h-10 text-[#8A8A8F] mx-auto" />
+                <p className="text-sm font-bold text-[#111113]">No Customer Orders Yet</p>
+                <p className="text-xs text-[#8A8A8F]">
+                  Orders placed at checkout will appear here live with exact delivery coordinates.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Orders Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#F5F5F7] border-b border-[#E6E6EA] text-[#8A8A8F] font-semibold uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3.5 px-4">Order ID</th>
+                        <th className="py-3.5 px-4">Client</th>
+                        <th className="py-3.5 px-4">Exact Destination &amp; Maps</th>
+                        <th className="py-3.5 px-4">Items</th>
+                        <th className="py-3.5 px-4">Amount</th>
+                        <th className="py-3.5 px-4">Payment</th>
+                        <th className="py-3.5 px-4">Fulfillment Status</th>
+                        <th className="py-3.5 px-4 text-right">Packing Slip</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E6E6EA]">
+                      {allAdminOrders.map((ord) => {
+                        const fallbackQuery = encodeURIComponent(
+                          `${ord.deliveryAddress || ''}, ${ord.city || ''}, Ghana`
+                        );
+                        const gMapsUrl =
+                          ord.googleMapsUrl ||
+                          `https://www.google.com/maps/search/?api=1&query=${fallbackQuery}`;
+                        const aMapsUrl =
+                          ord.appleMapsUrl || `https://maps.apple.com/?q=${fallbackQuery}`;
 
-            {/* Mobile Orders Card List (md:hidden) */}
-            <div className="md:hidden divide-y divide-[#E6E6EA]">
-              {orders.map((ord) => (
-                <div key={ord.id} className="p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="font-mono font-bold text-sm text-[#111113] block">
-                        {ord.orderNumber}
-                      </span>
-                      <span className="text-[10px] text-[#8A8A8F]">{ord.date}</span>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                        ord.paymentStatus === 'Paid'
-                          ? 'bg-[#E8F5EE] text-[#1F8A4C]'
-                          : 'bg-[#FDF4E7] text-[#F5A524]'
-                      }`}
-                    >
-                      {ord.paymentStatus} · {ord.paymentMethod}
-                    </span>
-                  </div>
-
-                  <div className="text-xs space-y-1">
-                    <p className="font-semibold text-[#111113]">
-                      {ord.customerName} · <span className="text-[#8A8A8F] font-normal">{ord.customerPhone}</span>
-                    </p>
-                    <p className="text-[#8A8A8F]">
-                      {ord.city} ({ord.deliveryZone}) · {ord.items.length} {ord.items.length === 1 ? 'item' : 'items'}
-                    </p>
-                    <p className="font-bold text-sm text-[#111113] pt-0.5">
-                      GH₵ {ord.totalGhc.toLocaleString()}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F5F5F7]">
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <span className="text-[#8A8A8F] text-[11px]">Status:</span>
-                      <select
-                        value={ord.status}
-                        onChange={(e) => updateOrderStatus(ord.id, e.target.value as 'Packed' | 'Shipped' | 'Delivered' | 'Returned')}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EDEDF0] text-[#111113] outline-none"
-                      >
-                        <option value="Packed">Packed</option>
-                        <option value="Shipped">Shipped</option>
-                        <option value="Delivered">Delivered</option>
-                        <option value="Returned">Returned</option>
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => {
-                          setWhatsappOrder(ord);
-                          setWhatsappMsgType('dispatched');
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#E8F5EE] text-[#1F8A4C] hover:bg-[#D4EFE1] text-xs font-semibold flex items-center gap-1 transition-colors"
-                        title="WhatsApp Client"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Chat</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setTrackingOrder(ord);
-                          setRiderInputName(ord.riderName || 'Kojo Mensah');
-                          setRiderInputPhone(ord.riderPhone || '+233 24 999 1122');
-                          setSelectedCourierPartner('atelier');
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-[#ECEDFD] text-[#6B73F0] hover:bg-[#DADBFA] text-xs font-semibold flex items-center gap-1 transition-colors"
-                      >
-                        <Truck className="w-3.5 h-3.5" />
-                        <span>Courier</span>
-                      </button>
-                      <button
-                        onClick={() => setSelectedPackingSlipOrder(ord)}
-                        className="px-3 py-1.5 rounded-lg bg-[#EDEDF0] text-[#111113] hover:bg-[#E6E6EA] text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>Slip</span>
-                      </button>
-                    </div>
-                  </div>
+                        return (
+                          <tr key={ord.id} className="hover:bg-[#F5F5F7] transition-colors">
+                            <td className="py-3.5 px-4 font-mono font-bold text-[#111113]">
+                              {ord.orderNumber}
+                              <span className="block text-[10px] text-[#8A8A8F] font-sans font-normal">
+                                {ord.date}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="font-semibold text-[#111113] block">
+                                {ord.customerName}
+                              </span>
+                              <span className="text-[11px] text-[#8A8A8F] block">{ord.customerEmail}</span>
+                              <span className="text-[11px] text-[#8A8A8F]">{ord.customerPhone}</span>
+                            </td>
+                            <td className="py-3.5 px-4 max-w-[230px]">
+                              <span className="font-medium text-[#111113] block truncate" title={ord.deliveryAddress}>
+                                {ord.deliveryAddress}
+                              </span>
+                              <span className="text-[10px] text-[#8A8A8F] block">
+                                {ord.city} · {ord.deliveryZone}
+                              </span>
+                              {ord.mapCoordinates && (
+                                <span className="text-[10px] font-mono text-[#1F8A4C] block">
+                                  GPS: {ord.mapCoordinates}
+                                </span>
+                              )}
+                              <div className="flex items-center gap-1.5 mt-1">
+                                <a
+                                  href={gMapsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E6E6EA] text-[#111113] hover:bg-[#EDEDF0]"
+                                >
+                                  <ExternalLink className="w-2.5 h-2.5 text-[#4285F4]" />
+                                  <span>Google Maps</span>
+                                </a>
+                                <a
+                                  href={aMapsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E6E6EA] text-[#111113] hover:bg-[#EDEDF0]"
+                                >
+                                  <ExternalLink className="w-2.5 h-2.5" />
+                                  <span>Apple Maps</span>
+                                </a>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="font-semibold text-[#111113]">
+                                {ord.items.length} {ord.items.length === 1 ? 'item' : 'items'}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 font-bold text-[#111113]">
+                              GH₵ {ord.totalGhc.toLocaleString()}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="text-[11px] font-medium text-[#3A3A3F] block">
+                                {ord.paymentMethod}
+                              </span>
+                              <span
+                                className={`text-[9px] font-bold px-2 py-0.5 rounded-full inline-block mt-0.5 ${
+                                  ord.paymentStatus === 'Paid'
+                                    ? 'bg-[#E8F5EE] text-[#1F8A4C]'
+                                    : 'bg-[#FDF4E7] text-[#F5A524]'
+                                }`}
+                              >
+                                {ord.paymentStatus}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <select
+                                value={ord.status}
+                                onChange={(e) => updateOrderStatus(ord.id, e.target.value as 'Packed' | 'Shipped' | 'Delivered' | 'Returned')}
+                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EDEDF0] text-[#111113] border-none outline-none cursor-pointer"
+                              >
+                                <option value="Packed">Packed</option>
+                                <option value="Shipped">Shipped</option>
+                                <option value="Delivered">Delivered</option>
+                                <option value="Returned">Returned</option>
+                              </select>
+                              {ord.riderName && (
+                                <span className="block text-[10px] text-[#6B73F0] font-medium truncate max-w-[140px] mt-0.5">
+                                  🚚 {ord.riderName}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <button
+                                onClick={() => {
+                                  setWhatsappOrder(ord);
+                                  setWhatsappMsgType('dispatched');
+                                }}
+                                className="p-2 rounded-lg bg-[#E8F5EE] text-[#1F8A4C] hover:bg-[#D4EFE1] transition-colors cursor-pointer mr-1.5"
+                                title="Message Client via WhatsApp"
+                              >
+                                <MessageSquare className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setTrackingOrder(ord);
+                                  setRiderInputName(ord.riderName || 'Kojo Mensah');
+                                  setRiderInputPhone(ord.riderPhone || '+233 24 999 1122');
+                                  setSelectedCourierPartner('atelier');
+                                }}
+                                className="p-2 rounded-lg bg-[#ECEDFD] text-[#6B73F0] hover:bg-[#DADBFA] transition-colors cursor-pointer mr-1.5"
+                                title="Manage Ghana Courier & Live Tracking"
+                              >
+                                <Truck className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setSelectedPackingSlipOrder(ord)}
+                                className="p-2 rounded-lg bg-[#EDEDF0] text-[#111113] hover:bg-[#E6E6EA] transition-colors cursor-pointer"
+                                title="Print Packing Slip"
+                              >
+                                <Printer className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              ))}
+
+                {/* Mobile Orders Card List (md:hidden) */}
+                <div className="md:hidden divide-y divide-[#E6E6EA]">
+                  {allAdminOrders.map((ord) => {
+                    const fallbackQuery = encodeURIComponent(
+                      `${ord.deliveryAddress || ''}, ${ord.city || ''}, Ghana`
+                    );
+                    const gMapsUrl =
+                      ord.googleMapsUrl ||
+                      `https://www.google.com/maps/search/?api=1&query=${fallbackQuery}`;
+                    const aMapsUrl =
+                      ord.appleMapsUrl || `https://maps.apple.com/?q=${fallbackQuery}`;
+
+                    return (
+                      <div key={ord.id} className="p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <span className="font-mono font-bold text-sm text-[#111113] block">
+                              {ord.orderNumber}
+                            </span>
+                            <span className="text-[10px] text-[#8A8A8F]">{ord.date}</span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              ord.paymentStatus === 'Paid'
+                                ? 'bg-[#E8F5EE] text-[#1F8A4C]'
+                                : 'bg-[#FDF4E7] text-[#F5A524]'
+                            }`}
+                          >
+                            {ord.paymentStatus} · {ord.paymentMethod}
+                          </span>
+                        </div>
+
+                        <div className="text-xs space-y-1">
+                          <p className="font-semibold text-[#111113]">
+                            {ord.customerName} · <span className="text-[#8A8A8F] font-normal">{ord.customerPhone}</span>
+                          </p>
+                          <p className="text-[#111113] font-medium">{ord.deliveryAddress}</p>
+                          <p className="text-[#8A8A8F]">
+                            {ord.city} ({ord.deliveryZone}) · {ord.items.length} {ord.items.length === 1 ? 'item' : 'items'}
+                          </p>
+                          <div className="flex items-center gap-2 pt-1">
+                            <a
+                              href={gMapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F7] text-[#111113]"
+                            >
+                              <ExternalLink className="w-3 h-3 text-[#4285F4]" />
+                              <span>Google Maps</span>
+                            </a>
+                            <a
+                              href={aMapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F7] text-[#111113]"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>Apple Maps</span>
+                            </a>
+                          </div>
+                          <p className="font-bold text-sm text-[#111113] pt-0.5">
+                            GH₵ {ord.totalGhc.toLocaleString()}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F5F5F7]">
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <span className="text-[#8A8A8F] text-[11px]">Status:</span>
+                            <select
+                              value={ord.status}
+                              onChange={(e) => updateOrderStatus(ord.id, e.target.value as 'Packed' | 'Shipped' | 'Delivered' | 'Returned')}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EDEDF0] text-[#111113] outline-none"
+                            >
+                              <option value="Packed">Packed</option>
+                              <option value="Shipped">Shipped</option>
+                              <option value="Delivered">Delivered</option>
+                              <option value="Returned">Returned</option>
+                            </select>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                setWhatsappOrder(ord);
+                                setWhatsappMsgType('dispatched');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#E8F5EE] text-[#1F8A4C] hover:bg-[#D4EFE1] text-xs font-semibold flex items-center gap-1 transition-colors"
+                              title="WhatsApp Client"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>Chat</span>
+                            </button>
+                            <button
+                              onClick={() => {
+                                setTrackingOrder(ord);
+                                setRiderInputName(ord.riderName || 'Kojo Mensah');
+                                setRiderInputPhone(ord.riderPhone || '+233 24 999 1122');
+                                setSelectedCourierPartner('atelier');
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-[#ECEDFD] text-[#6B73F0] hover:bg-[#DADBFA] text-xs font-semibold flex items-center gap-1 transition-colors"
+                            >
+                              <Truck className="w-3.5 h-3.5" />
+                              <span>Courier</span>
+                            </button>
+                            <button
+                              onClick={() => setSelectedPackingSlipOrder(ord)}
+                              className="px-3 py-1.5 rounded-lg bg-[#EDEDF0] text-[#111113] hover:bg-[#E6E6EA] text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>Slip</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* ────────── 4B. REGISTERED PATRONS / USERS TAB ────────── */}
+        {activeTab === 'users' && (
+          <div className="bg-white rounded-3xl border border-[#E6E6EA] overflow-hidden shadow-sm">
+            <div className="p-5 border-b border-[#E6E6EA] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[#111113]">
+                  Registered Patrons &amp; Saved Locations ({registeredUsers.length})
+                </h3>
+                <p className="text-xs text-[#8A8A8F]">
+                  View registered customer accounts, membership tiers, contact info, and pinned delivery addresses.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchAdminLiveData}
+                disabled={isSyncingAdmin}
+                className="h-9 px-3.5 rounded-full bg-[#F5F5F7] hover:bg-[#EDEDF0] text-xs font-semibold text-[#111113] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAdmin ? 'animate-spin' : ''}`} />
+                <span>Refresh Users</span>
+              </button>
             </div>
+
+            {registeredUsers.length === 0 ? (
+              <div className="p-12 text-center space-y-2">
+                <Users className="w-10 h-10 text-[#8A8A8F] mx-auto" />
+                <p className="text-sm font-bold text-[#111113]">No Registered Patrons Synced Yet</p>
+                <p className="text-xs text-[#8A8A8F]">
+                  When customers create an account or sign in, their profile and saved map addresses will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E6E6EA]">
+                {registeredUsers.map((patron) => {
+                  const patronOrders = allAdminOrders.filter(
+                    (o) => o.customerEmail?.toLowerCase() === patron.email?.toLowerCase()
+                  );
+                  const addrs = Array.isArray(patron.addresses) ? patron.addresses : [];
+
+                  return (
+                    <div key={patron.id} className="p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4 hover:bg-[#FAF8F5] transition-colors">
+                      <div className="flex items-start gap-3.5">
+                        <AvatarBadge avatarId={patron.avatarId} name={patron.name} size="lg" />
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-[#111113]">{patron.name}</span>
+                            <span className="text-[10px] font-bold text-[#6B73F0] bg-[#ECEDFD] px-2 py-0.5 rounded-full uppercase">
+                              {patron.tier}
+                            </span>
+                            <span className="text-[10px] font-semibold text-[#1E3A2E] bg-[#E8F5EE] px-2 py-0.5 rounded-full">
+                              {patronOrders.length} {patronOrders.length === 1 ? 'Order' : 'Orders'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#3A3A3F]">{patron.email}</p>
+                          <p className="text-[11px] text-[#8A8A8F]">
+                            {patron.phone ? `Phone: ${patron.phone} · ` : ''}
+                            Style Points: <strong>{patron.loyaltyPoints}</strong> · Joined{' '}
+                            {new Date(patron.createdAt).toLocaleDateString('en-GB')}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="lg:max-w-md w-full space-y-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A8A8F] block">
+                          Saved Delivery Addresses ({addrs.length})
+                        </span>
+                        {addrs.length === 0 ? (
+                          <p className="text-xs text-[#8A8A8F] italic">No addresses saved yet.</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {addrs.map((addr, idx) => {
+                              const fallbackQuery = encodeURIComponent(
+                                `${addr.address}, ${addr.city}, Ghana`
+                              );
+                              const gUrl =
+                                addr.googleMapsUrl ||
+                                `https://www.google.com/maps/search/?api=1&query=${fallbackQuery}`;
+                              const aUrl =
+                                addr.appleMapsUrl || `https://maps.apple.com/?q=${fallbackQuery}`;
+
+                              return (
+                                <div
+                                  key={addr.id || idx}
+                                  className="p-3 rounded-xl bg-[#F5F5F7] border border-[#E6E6EA] text-xs space-y-1"
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-bold text-[#111113] flex items-center gap-1">
+                                      <MapPin className="w-3 h-3 text-[#1E3A2E]" />
+                                      {addr.label}
+                                    </span>
+                                    {addr.isDefault && (
+                                      <span className="text-[9px] font-bold text-[#1F8A4C] bg-[#E8F5EE] px-2 py-0.5 rounded-full">
+                                        Default
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[#3A3A3F]">
+                                    {addr.address}, {addr.city}
+                                  </p>
+                                  {addr.digitalAddress && (
+                                    <p className="text-[10px] font-mono text-[#1E3A2E]">
+                                      GhanaPost GPS: {addr.digitalAddress}
+                                    </p>
+                                  )}
+                                  <div className="flex items-center gap-2 pt-1">
+                                    <a
+                                      href={gUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E6E6EA] text-[#111113] hover:bg-[#EDEDF0]"
+                                    >
+                                      <ExternalLink className="w-2.5 h-2.5 text-[#4285F4]" />
+                                      <span>Google Maps</span>
+                                    </a>
+                                    <a
+                                      href={aUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E6E6EA] text-[#111113] hover:bg-[#EDEDF0]"
+                                    >
+                                      <ExternalLink className="w-2.5 h-2.5" />
+                                      <span>Apple Maps</span>
+                                    </a>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

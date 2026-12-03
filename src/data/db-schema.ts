@@ -120,6 +120,9 @@ export interface Order {
   deliveryAddress: string;
   city: string;
   deliveryZone: 'Accra Metro' | 'Tema / Spintex' | 'Kumasi' | 'Takoradi' | 'Nationwide Express';
+  mapCoordinates?: string;
+  googleMapsUrl?: string;
+  appleMapsUrl?: string;
   deliveryFeeGhc: number;
   deliveryMethod: 'Standard Courier (2-3 Days)' | 'Express Same-Day Priority';
   paymentMethod: 'MTN Mobile Money' | 'Telecel Cash' | 'AirtelTigo Money' | 'Credit / Debit Card' | 'Cash on Delivery';

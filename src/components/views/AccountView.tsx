@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import { useStore } from '@/context/StoreContext';
 import { AvatarBadge, AvatarPicker } from '@/components/ui/AvatarBadge';
+import AddAddressModal from '@/components/modals/AddAddressModal';
 import {
   User,
   ShoppingBag,
@@ -15,16 +16,30 @@ import {
   Check,
   Pencil,
   X,
+  ExternalLink,
+  Trash2,
 } from 'lucide-react';
 import Button from '../ui/Button';
 
 export default function AccountView() {
-  const { user, orders, wishlist, logoutUser, setActiveView, openAuthModal, updateUserAvatar } = useStore();
+  const {
+    user,
+    orders,
+    wishlist,
+    logoutUser,
+    setActiveView,
+    openAuthModal,
+    updateUserAvatar,
+    addAddress,
+    removeAddress,
+    setDefaultAddress,
+  } = useStore();
 
   const [activeTab, setActiveTab] = useState<'orders' | 'addresses' | 'points' | 'concierge'>('orders');
   const [giftCardCode, setGiftCardCode] = useState('');
   const [giftCardFeedback, setGiftCardFeedback] = useState<string | null>(null);
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
+  const [isAddAddressModalOpen, setIsAddAddressModalOpen] = useState(false);
 
   if (!user.isLoggedIn) {
     return (
@@ -337,33 +352,124 @@ export default function AccountView() {
         {activeTab === 'addresses' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#111113]">Saved Addresses</h2>
-              <button className="text-xs font-semibold text-[#6B73F0] hover:underline">
+              <h2 className="text-base font-bold text-[#111113]">
+                Saved Addresses ({user.addresses.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsAddAddressModalOpen(true)}
+                className="h-9 px-4 rounded-full bg-[#1E3A2E] text-white text-xs font-semibold hover:bg-[#0F1F17] transition-all cursor-pointer shadow-xs"
+              >
                 + Add New Address
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {user.addresses.map((addr) => (
-                <div
-                  key={addr.id}
-                  className="bg-white rounded-3xl p-6 border border-[#E6E6EA] shadow-sm space-y-2 relative"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#111113]">
-                      {addr.label}
-                    </span>
-                    {addr.isDefault && (
-                      <span className="text-[10px] font-bold text-[#1F8A4C] bg-[#E8F5EE] px-2.5 py-0.5 rounded-full">
-                        Default
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[#3A3A3F]">{addr.address}</p>
-                  <p className="text-xs text-[#8A8A8F]">{addr.city}, Ghana</p>
+            {user.addresses.length === 0 ? (
+              <div className="bg-white rounded-3xl p-10 text-center border border-[#E6E6EA] space-y-3">
+                <MapPin className="w-10 h-10 text-[#8A8A8F] mx-auto" />
+                <div>
+                  <p className="text-sm font-bold text-[#111113]">No Saved Addresses Yet</p>
+                  <p className="text-xs text-[#8A8A8F] mt-1">
+                    Add your delivery location using GPS, Google Maps, or Apple Maps for faster checkout.
+                  </p>
                 </div>
-              ))}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAddAddressModalOpen(true)}
+                  className="inline-flex items-center gap-2 h-10 px-5 rounded-full bg-[#1E3A2E] text-white text-xs font-semibold hover:bg-[#0F1F17] cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Pin Your First Address</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {user.addresses.map((addr) => {
+                  const gMaps =
+                    addr.googleMapsUrl ||
+                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                      `${addr.address}, ${addr.city}, Ghana`
+                    )}`;
+                  const aMaps =
+                    addr.appleMapsUrl ||
+                    `https://maps.apple.com/?q=${encodeURIComponent(
+                      `${addr.address}, ${addr.city}, Ghana`
+                    )}`;
+
+                  return (
+                    <div
+                      key={addr.id}
+                      className="bg-white rounded-3xl p-6 border border-[#E6E6EA] shadow-sm space-y-3 relative"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#111113]">
+                          {addr.label}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {addr.isDefault ? (
+                            <span className="text-[10px] font-bold text-[#1F8A4C] bg-[#E8F5EE] px-2.5 py-0.5 rounded-full">
+                              Default
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setDefaultAddress(addr.id)}
+                              className="text-[10px] font-semibold text-[#6B73F0] hover:underline cursor-pointer"
+                            >
+                              Set Default
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeAddress(addr.id)}
+                            title="Remove Address"
+                            className="p-1.5 rounded-full text-[#8A8A8F] hover:text-[#E5384F] hover:bg-[#FFF0F2] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-medium text-[#111113]">{addr.address}</p>
+                        <p className="text-xs text-[#8A8A8F]">{addr.city}, Ghana</p>
+                        {addr.digitalAddress && (
+                          <p className="text-[11px] font-mono text-[#1E3A2E] mt-1">
+                            GPS: {addr.digitalAddress}
+                          </p>
+                        )}
+                        {addr.latitude !== undefined && addr.longitude !== undefined && (
+                          <p className="text-[10px] font-mono text-[#8A8A8F] mt-0.5">
+                            Pin: {addr.latitude}, {addr.longitude}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E6E6EA]">
+                        <a
+                          href={gMaps}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F7] hover:bg-[#EDEDF0] text-[#111113]"
+                        >
+                          <ExternalLink className="w-3 h-3 text-[#4285F4]" />
+                          <span>Google Maps</span>
+                        </a>
+                        <a
+                          href={aMaps}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F7] hover:bg-[#EDEDF0] text-[#111113]"
+                        >
+                          <ExternalLink className="w-3 h-3 text-[#111113]" />
+                          <span>Apple Maps</span>
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -420,7 +526,7 @@ export default function AccountView() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-[#111113]">Private Atelier Concierge</h3>
-                <p className="text-xs text-[#8A8A8F]">Direct line to Tracey Kuukua Quansah&apos;s styling team</p>
+                <p className="text-xs text-[#8A8A8F]">Direct line to Tracey Kuukue Yeboah-Quansah&apos;s styling team</p>
               </div>
             </div>
 
@@ -440,6 +546,12 @@ export default function AccountView() {
           </div>
         )}
       </section>
+
+      <AddAddressModal
+        isOpen={isAddAddressModalOpen}
+        onClose={() => setIsAddAddressModalOpen(false)}
+        onSave={(newAddr) => addAddress(newAddr)}
+      />
     </div>
   );
 }

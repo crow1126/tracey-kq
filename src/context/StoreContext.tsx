@@ -26,6 +26,19 @@ export interface CartLineItem {
   selectedSize: string;
 }
 
+export interface UserAddress {
+  id: string;
+  label: string;
+  address: string;
+  city: string;
+  digitalAddress?: string;
+  latitude?: number;
+  longitude?: number;
+  googleMapsUrl?: string;
+  appleMapsUrl?: string;
+  isDefault: boolean;
+}
+
 export interface UserAccount {
   id: string;
   name: string;
@@ -33,13 +46,7 @@ export interface UserAccount {
   phone: string;
   isLoggedIn: boolean;
   avatarId?: string;
-  addresses: Array<{
-    id: string;
-    label: string;
-    address: string;
-    city: string;
-    isDefault: boolean;
-  }>;
+  addresses: UserAddress[];
   loyaltyPoints: number;
   tier: 'Patron' | 'Vanguard' | 'Ambassador';
 }
@@ -222,6 +229,9 @@ interface StoreContextType {
     customerPhone: string;
     deliveryAddress: string;
     city: string;
+    mapCoordinates?: string;
+    googleMapsUrl?: string;
+    appleMapsUrl?: string;
     paymentMethod:
       | 'MTN Mobile Money'
       | 'Telecel Cash'
@@ -250,6 +260,9 @@ interface StoreContextType {
   ) => void;
   logoutUser: () => void;
   updateUserAvatar: (avatarId: string) => void;
+  addAddress: (address: Omit<UserAddress, 'id'>) => void;
+  removeAddress: (addressId: string) => void;
+  setDefaultAddress: (addressId: string) => void;
 
   // CRUD for Products (Admin)
   addProduct: (product: Omit<Product, 'id'>) => Product;
@@ -847,6 +860,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     customerPhone: string;
     deliveryAddress: string;
     city: string;
+    mapCoordinates?: string;
+    googleMapsUrl?: string;
+    appleMapsUrl?: string;
     paymentMethod:
       | 'MTN Mobile Money'
       | 'Telecel Cash'
@@ -863,6 +879,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deliveryAddress: orderData.deliveryAddress,
       city: orderData.city,
       deliveryZone: selectedDeliveryZone,
+      mapCoordinates: orderData.mapCoordinates,
+      googleMapsUrl: orderData.googleMapsUrl,
+      appleMapsUrl: orderData.appleMapsUrl,
       deliveryFeeGhc,
       deliveryMethod: selectedDeliveryMethod,
       paymentMethod: orderData.paymentMethod,
@@ -997,6 +1016,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         localStorage.setItem('tkq_user_session', JSON.stringify(freshUser));
       } catch {}
+      fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authUserId: freshUser.id,
+          name: freshUser.name,
+          email: freshUser.email,
+          phone: freshUser.phone,
+          avatarId: freshUser.avatarId,
+          tier: freshUser.tier,
+          loyaltyPoints: freshUser.loyaltyPoints,
+          addresses: freshUser.addresses,
+        }),
+      }).catch(() => {});
       return;
     }
 
@@ -1013,6 +1046,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         localStorage.setItem('tkq_user_session', JSON.stringify(updated));
       } catch {}
+      fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authUserId: updated.id,
+          name: updated.name,
+          email: updated.email,
+          phone: updated.phone,
+          avatarId: updated.avatarId,
+          tier: updated.tier,
+          loyaltyPoints: updated.loyaltyPoints,
+          addresses: updated.addresses,
+        }),
+      }).catch(() => {});
       return updated;
     });
   };
@@ -1023,6 +1070,86 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         localStorage.setItem('tkq_user_session', JSON.stringify(updated));
       } catch {}
+      if (updated.email) {
+        fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: updated.email, avatarId }),
+        }).catch(() => {});
+      }
+      return updated;
+    });
+  };
+
+  const addAddress = (addr: Omit<UserAddress, 'id'>) => {
+    const newAddr: UserAddress = {
+      ...addr,
+      id: `addr-${Date.now()}`,
+    };
+    setUser((prev) => {
+      const existing = addr.isDefault
+        ? prev.addresses.map((a) => ({ ...a, isDefault: false }))
+        : prev.addresses;
+      const nextAddresses = addr.isDefault || existing.length === 0
+        ? [{ ...newAddr, isDefault: true }, ...existing]
+        : [...existing, newAddr];
+      const updated: UserAccount = { ...prev, addresses: nextAddresses };
+      try {
+        localStorage.setItem('tkq_user_session', JSON.stringify(updated));
+      } catch {}
+      if (updated.email) {
+        fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: updated.email,
+            name: updated.name,
+            addresses: nextAddresses,
+          }),
+        }).catch(() => {});
+      }
+      return updated;
+    });
+  };
+
+  const removeAddress = (addressId: string) => {
+    setUser((prev) => {
+      const filtered = prev.addresses.filter((a) => a.id !== addressId);
+      if (filtered.length > 0 && !filtered.some((a) => a.isDefault)) {
+        filtered[0] = { ...filtered[0], isDefault: true };
+      }
+      const updated: UserAccount = { ...prev, addresses: filtered };
+      try {
+        localStorage.setItem('tkq_user_session', JSON.stringify(updated));
+      } catch {}
+      if (updated.email) {
+        fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: updated.email, addresses: filtered }),
+        }).catch(() => {});
+      }
+      return updated;
+    });
+  };
+
+  const setDefaultAddress = (addressId: string) => {
+    setUser((prev) => {
+      const nextAddresses = prev.addresses.map((a) => ({
+        ...a,
+        isDefault: a.id === addressId,
+      }));
+      const updated: UserAccount = { ...prev, addresses: nextAddresses };
+      try {
+        localStorage.setItem('tkq_user_session', JSON.stringify(updated));
+      } catch {}
+      if (updated.email) {
+        fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: updated.email, addresses: nextAddresses }),
+        }).catch(() => {});
+      }
       return updated;
     });
   };
@@ -1114,6 +1241,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         loginUser,
         logoutUser,
         updateUserAvatar,
+        addAddress,
+        removeAddress,
+        setDefaultAddress,
         addProduct,
         updateProduct,
         deleteProduct,
